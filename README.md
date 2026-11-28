@@ -86,3 +86,15 @@ Explanations are matched to choice text, so shuffling cannot attach a reason to 
 Edit the authored reasoning in `tools/add_answer_explanations.py`. Run `python tools/add_answer_explanations.py`, then `python tools/expand_questions.py` to update the canonical bank and deployed data. Run `node tools/check_answer_feedback.cjs` to check every option and selected-answer state. `tools/check_exam_feedback.browser.js` checks a two-question rehearsal with one wrong answer and one correct answer.
 
 API overlap corrections were checked against the official [CodeIgniter model reference](https://codeigniter4.github.io/userguide/models/model.html#find) and [session reference](https://codeigniter4.github.io/userguide/libraries/sessions.html#flashdata). The result-shape explanations distinguish Laravel collection retrieval from single-record, count, and existence operations.
+
+## Shuffle and question navigation
+
+Use **Shuffle questions and choices** when you start a session. Turn it off to use the original question and choice order.
+
+Use **Shuffle remaining** in a quiz, exam rehearsal, or training loop. Answered questions and their choice positions stay fixed.
+
+Use **Previous question** to review an earlier answer. Navigation does not add attempts or change recorded scores. Typed recall keeps unfinished drafts.
+
+Exam rehearsals keep the original deadline. Answer explanations appear after submission. The practice path keeps its module order.
+
+Run `node tools/check_question_tools.cjs` to check partial-session shuffling and answer preservation. The browser checks cover navigation, resumed sessions, exam timing, and recall drafts.

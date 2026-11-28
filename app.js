@@ -14,7 +14,7 @@
     path: {title:'Practice path',icon:'⇢',description:'Work through the deck in module order. Save and resume.',foot:'All selected questions'}
   };
   let storageWorks = true;
-  function initial(){ return {selected:modules.map(m=>m.id),records:{},stars:[],history:[],session:null,count:20,study:{module:1,page:6,read:[],bookmarks:[]}}; }
+  function initial(){ return {selected:modules.map(m=>m.id),records:{},stars:[],history:[],session:null,count:20,shuffle:true,study:{module:1,page:6,read:[],bookmarks:[]}}; }
   function validStudy(value){
     const s=value&&typeof value==='object'?value:{};
     const validKey=k=>typeof k==='string'&&/^m[1-8]p\d+$/.test(k)&&Number(k.split('p')[1])>=1&&Number(k.split('p')[1])<=modules[Number(k[1])-1].pages;
@@ -31,6 +31,7 @@
       s.records=s.records&&typeof s.records==='object'?s.records:{};
       s.study=validStudy(s.study);
       s.history=Array.isArray(s.history)?s.history.slice(0,50):[];
+      s.shuffle=s.shuffle!==false;
       s.count=s.count==='all'?60:Math.max(1,Math.min(60,Math.floor(Number(s.count))||20));
       if(s.session && (!Array.isArray(s.session.queue) || !s.session.queue.length || s.session.queue.some(id=>!byId[id]) || !Number.isInteger(s.session.cursor) || !Array.isArray(s.session.answers) || !modes[s.session.mode]))s.session=null;
       return s;
@@ -67,14 +68,14 @@
     if(page==='home')home();else if(page==='practice')practiceOptions();else if(page==='materials')materials();else if(page==='guided')window.GuidedStudy.render(main,{openOriginal:l=>openMaterial(l.module,l.page),practice:id=>{state.selected=[id];save();navigate('practice');}});else if(page==='bank')bank();else if(page==='notes')notes();else if(page==='progress')progress();else if(page==='session')sessionView();
   }
   function breadcrumb(right='Your next little level-up'){return `<div class="breadcrumb"><span>YOUR STUDY ROOM <span aria-hidden="true">/</span> IT0049</span><span>${right}</span></div>`;}
-  function resumeBanner(){const s=state.session;return s?`<div class="resume-banner"><div><strong>You have a session in progress.</strong><p>${esc(modes[s.mode].title)} · ${s.cursor} answered · ${s.queue.length-s.cursor} remaining${s.mode==='exam'?' · timer keeps running':''}</p></div><button class="primary blue" data-resume>Resume →</button><button class="text-button" data-discard>Discard</button></div>`:'';}
+  function resumeBanner(){const s=state.session;return s?`<div class="resume-banner"><div><strong>You have a session in progress.</strong><p>${esc(modes[s.mode].title)} · ${s.answers.length} answered · ${s.queue.length-s.answers.length} remaining${s.mode==='exam'?' · timer keeps running':''}</p></div><button class="primary blue" data-resume>Resume →</button><button class="text-button" data-discard>Discard</button></div>`:'';}
   function home(){
     main.innerHTML=resumeBanner()+`<section class="quiet-home"><span class="eyebrow">IT0049 · YOUR STUDY SPACE</span><h1>One thing at a time.</h1><p>Your complete lessons are here. Choose what you need for this session.</p><div class="quiet-choices"><button class="quiet-choice" data-page="guided"><span class="eyebrow">LEARN AT YOUR PACE</span><h2>Study the lessons</h2><p>Choose a module, then work through one lesson.</p><span class="quiet-action">Continue studying →</span></button><button class="quiet-choice" data-page="practice"><span class="eyebrow">CHECK WHAT STICKS</span><h2>Practice</h2><p>Answer questions and see why each answer works.</p><span class="quiet-action">Set up practice →</span></button></div><p class="quiet-originals">Need your classroom materials? <button class="inline-link" data-page="materials">Open the original slides ↗</button></p></section>`+footer();
   }
   function modulePicker(){return `<label class="quiet-module-picker">Module<select id="practice-module"><option value="all" ${state.selected.length!==1?'selected':''}>All selected modules</option>${modules.map(m=>`<option value="${m.id}" ${state.selected.length===1&&state.selected[0]===m.id?'selected':''}>M${m.id} · ${esc(m.title)}</option>`).join('')}</select></label>`;}
   function practiceOptions(){
     const pool=selectedQuestions();
-    main.innerHTML=resumeBanner()+`<section class="quiet-practice"><span class="eyebrow">PRACTICE</span><h1 class="page-title">A session that suits you.</h1><p class="page-intro">Choose a module and 1–60 questions. Each module has 60 questions, including 24 applied checks. Explain the decision, then compare the reasoning.</p><div class="quiet-settings">${modulePicker()}<label>Questions<select id="run-count">${Array.from({length:60},(_,i)=>i+1).map(n=>`<option value="${n}" ${String(state.count)===String(n)?'selected':''}>${n==='all'?'All selected':n}</option>`).join('')}</select></label></div><p class="small muted">${pool.length} questions available in your selection.</p><button class="primary blue" data-start="quiz" ${!pool.length?'disabled':''}>Start practice quiz →</button><details class="quiet-details"><summary>Other ways to practice</summary><div class="mode-grid">${Object.entries(modes).filter(([id])=>id!=='quiz').map(([id,m])=>`<button class="mode-card" data-start="${id}" ${!pool.length||id==='loop'&&!missed().length?'disabled':''}><span class="mode-symbol" aria-hidden="true">${m.icon}</span><h3>${m.title}</h3><p>${m.description}</p><span class="card-foot">${m.foot} ↗</span></button>`).join('')}</div><button class="text-button" data-page="bank">Browse the question bank →</button></details></section>`+footer();
+    main.innerHTML=resumeBanner()+`<section class="quiet-practice"><span class="eyebrow">PRACTICE</span><h1 class="page-title">A session that suits you.</h1><p class="page-intro">Choose a module and 1–60 questions. Each module has 60 questions, including 24 applied checks. Explain the decision, then compare the reasoning.</p><div class="quiet-settings">${modulePicker()}<label>Questions<select id="run-count">${Array.from({length:60},(_,i)=>i+1).map(n=>`<option value="${n}" ${String(state.count)===String(n)?'selected':''}>${n==='all'?'All selected':n}</option>`).join('')}</select></label></div><label class="shuffle-setting"><input id="run-shuffle" type="checkbox" ${state.shuffle?'checked':''}><span>Shuffle questions and choices</span></label><p class="small muted">${pool.length} questions available in your selection.</p><button class="primary blue" data-start="quiz" ${!pool.length?'disabled':''}>Start practice quiz →</button><details class="quiet-details"><summary>Other ways to practice</summary><div class="mode-grid">${Object.entries(modes).filter(([id])=>id!=='quiz').map(([id,m])=>`<button class="mode-card" data-start="${id}" ${!pool.length||id==='loop'&&!missed().length?'disabled':''}><span class="mode-symbol" aria-hidden="true">${m.icon}</span><h3>${m.title}</h3><p>${m.description}</p><span class="card-foot">${m.foot} ↗</span></button>`).join('')}</div><button class="text-button" data-page="bank">Browse the question bank →</button></details></section>`+footer();
   }
   function openMaterial(module,slide){
     state.study.module=Number(module);
@@ -119,19 +120,44 @@
     let pool=mode==='loop'?missed():selectedQuestions();
     if(!pool.length){toast(mode==='loop'?'No missed questions in the selected modules.':'Select at least one module first.');return;}
     if(state.session && !confirm('Replace your saved session with a new one? Your answered-question progress will stay.'))return;
-    if(mode!=='path')pool=shuffle(pool);
+    if(mode!=='path'&&state.shuffle)pool=shuffle(pool);
     pool=pool.slice(0,Math.max(1,Math.min(60,Math.floor(Number(state.count))||20)));
-    const ids=pool.map(q=>q.id), options={};pool.forEach(q=>options[q.id]=shuffle(q.choices));
-    state.session={mode,queue:ids,initial:ids.length,cursor:0,answers:[],options,revealed:false,draft:'',started:Date.now(),deadline:mode==='exam'?Date.now()+ids.length*60000:null};
+    const ids=pool.map(q=>q.id), options={};pool.forEach(q=>options[q.id]=state.shuffle?shuffle(q.choices):[...q.choices]);
+    state.session={mode,queue:ids,initial:ids.length,cursor:0,answers:[],options,views:{},revealed:false,draft:'',started:Date.now(),deadline:mode==='exam'?Date.now()+ids.length*60000:null};
     save();navigate('session');
+  }
+  function shuffleInput(s){return {ids:s.queue,cursor:s.cursor,options:s.options,lockedIndices:s.answers.map(a=>a.index)};}
+  function questionTools(s){return `<div class="question-tools" aria-label="Question controls"><button class="secondary" data-prev ${s.cursor===0?'disabled':''}>Previous question</button>${['quiz','exam','loop'].includes(s.mode)?`<button class="secondary" data-shuffle-remaining ${QuestionTools.remainingCount(shuffleInput(s))?'':'disabled'}>Shuffle remaining</button>`:''}</div>`;}
+  function changeQuestion(delta){
+    const s=state.session;if(!s)return;
+    if(s.mode==='exam'&&Date.now()>=s.deadline){finish(true);return;}
+    const answered=s.answers.find(a=>a.index===s.cursor);
+    if(delta>0&&!answered)return;
+    const target=s.cursor+delta;if(target<0)return;
+    if(target>=s.queue.length){finish();return;}
+    const self=s.mode==='recall'||s.mode==='flash';
+    if(self){s.views??={};s.views[s.cursor]={revealed:!!s.revealed,draft:typeof s.draft==='string'?s.draft:''};}
+    s.cursor=target;
+    const prior=s.answers.find(a=>a.index===target),view=s.views?.[target];
+    s.revealed=self&&!!(prior||view?.revealed);
+    s.draft=self&&typeof view?.draft==='string'?view.draft:self&&s.mode==='recall'&&prior&&prior.chosen!=='(self-assessed)'?prior.chosen:'';
+    save();sessionView();window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});
+  }
+  function shuffleSession(){
+    const s=state.session;if(!s||!['quiz','exam','loop'].includes(s.mode))return;
+    if(s.mode==='exam'&&Date.now()>=s.deadline){finish(true);return;}
+    const result=QuestionTools.shuffleRemaining(shuffleInput(s),byId);
+    s.queue=result.ids;s.options=result.options;save();sessionView();
+    toast(result.changed?'Questions and choices shuffled.':'The remaining questions already use this order.');
+    main.querySelector('[data-shuffle-remaining]')?.focus({preventScroll:true});
   }
   function sessionView(){
     const s=state.session;if(!s){navigate('home');return;}
     if(s.mode==='exam'&&Date.now()>=s.deadline){finish(true);return;}
     const q=byId[s.queue[s.cursor]];if(!q){finish();return;}
     const self=s.mode==='recall'||s.mode==='flash', current=s.answers.find(a=>a.index===s.cursor), reviewable=s.mode!=='exam';
-    const done=s.cursor+(current?1:0), pct=Math.min(100,done/s.queue.length*100);
-    main.innerHTML=`<div class="session-head"><div><h1>${modes[s.mode].title}</h1><div class="session-sub">${s.mode==='loop'?`${s.queue.length-s.cursor} remaining · missed questions return to the queue`:`Question ${s.cursor+1} of ${s.queue.length}`}${self?' · self-graded':''}</div></div><div class="button-row">${s.deadline?'<span id="exam-clock" class="session-clock" aria-label="Time remaining"></span>':''}<button class="secondary" data-page="home">Save & exit</button></div></div><div class="progress-line" role="progressbar" aria-label="Session progress" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div><article class="question-card"><div class="question-meta">${tag(q)}${s.mode==='exam'?'':star(q)}</div>${s.mode==='flash'?`<div class="flash-face"><span class="eyebrow">${s.revealed?'THE ANSWER':'RECALL IT BEFORE YOU FLIP'}</span><h2>${prose(s.revealed?q.answer:q.prompt)}</h2></div>`:`<h2>${prose(q.prompt)}</h2>`}${self?`${s.mode==='recall'?`<label class="typed-label" for="recall-answer">Your answer</label><input id="recall-answer" class="typed-input" placeholder="Try it from memory…" value="${esc(s.draft)}" ${s.revealed?'readonly':''} autocomplete="off">`:''}${!s.revealed?`<div class="button-row" style="margin-top:25px"><button class="primary blue" data-reveal>${s.mode==='flash'?'Flip the card':'Reveal & compare'} ↻</button></div>`:`<div class="feedback"><strong>${s.mode==='recall'?prose(q.answer):'Why this is the answer'}</strong><p>${prose(q.explanation)}</p>${source(q)}${!current?'<div class="self-grade"><button class="primary blue" data-grade="true">Got it ✓</button><button class="secondary" data-grade="false">Review again ↻</button></div>':''}</div>`}`:`<div class="choices">${s.options[q.id].map((option,i)=>{const correct=reviewable&&current&&option===q.answer,incorrect=reviewable&&current&&!current.correct&&option===current.chosen,selected=!reviewable&&current&&option===current.chosen;return `<button class="choice ${correct?'correct':''} ${incorrect?'incorrect':''} ${selected?'selected':''}" data-option="${i}" ${current?'disabled':''}><span class="letter">${correct?'✓':incorrect?'×':String.fromCharCode(65+i)}</span><span>${prose(option)}</span></button>`;}).join('')}</div>`}${current&&!self?reviewable?`<div class="feedback ${current.correct?'':'wrong'}" role="status"><strong>${current.correct?'Correct.':'Your answer is incorrect.'}</strong>${answerExplanation(q,current.chosen)}${source(q)}${s.mode==='loop'&&!current.correct?'<p>You’ll see this question again in this training loop.</p>':''}</div>`:'<div class="notice" role="status">Answer saved. Explanations appear when the rehearsal ends.</div>':''}<div class="session-bottom"><span class="hint">${s.mode==='exam'?'No hints or answer reveals during rehearsal.':self?'Be honest with your self-assessment.':'Read the explanation, even when you get it right.'}</span>${current?`<button class="primary" data-next>${s.cursor===s.queue.length-1?'Finish session':'Next question'} →</button>`:''}</div></article>${s.mode==='loop'?'<p class="small muted" style="text-align:center;margin-top:22px">Pause anytime with Save & exit. The loop ends when every queued question is answered correctly.</p>':''}`+footer();
+    const done=s.answers.length, pct=Math.min(100,done/s.queue.length*100);
+    main.innerHTML=`<div class="session-head"><div><h1>${modes[s.mode].title}</h1><div class="session-sub">${s.mode==='loop'?`${s.queue.length-s.cursor} remaining · missed questions return to the queue`:`Question ${s.cursor+1} of ${s.queue.length} · ${s.answers.length} answered`}${self?' · self-graded':''}</div></div><div class="button-row">${s.deadline?'<span id="exam-clock" class="session-clock" aria-label="Time remaining"></span>':''}<button class="secondary" data-page="home">Save & exit</button></div></div>${questionTools(s)}<div class="progress-line" role="progressbar" aria-label="Session progress" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div><article class="question-card"><div class="question-meta">${tag(q)}${s.mode==='exam'?'':star(q)}</div>${s.mode==='flash'?`<div class="flash-face"><span class="eyebrow">${s.revealed?'THE ANSWER':'RECALL IT BEFORE YOU FLIP'}</span><h2>${prose(s.revealed?q.answer:q.prompt)}</h2></div>`:`<h2>${prose(q.prompt)}</h2>`}${self?`${s.mode==='recall'?`<label class="typed-label" for="recall-answer">Your answer</label><input id="recall-answer" class="typed-input" placeholder="Try it from memory…" value="${esc(s.draft)}" ${s.revealed?'readonly':''} autocomplete="off">`:''}${!s.revealed?`<div class="button-row" style="margin-top:25px"><button class="primary blue" data-reveal>${s.mode==='flash'?'Flip the card':'Reveal & compare'} ↻</button></div>`:`<div class="feedback"><strong>${s.mode==='recall'?prose(q.answer):'Why this is the answer'}</strong><p>${prose(q.explanation)}</p>${source(q)}${!current?'<div class="self-grade"><button class="primary blue" data-grade="true">Got it ✓</button><button class="secondary" data-grade="false">Review again ↻</button></div>':''}</div>`}`:`<div class="choices">${s.options[q.id].map((option,i)=>{const correct=reviewable&&current&&option===q.answer,incorrect=reviewable&&current&&!current.correct&&option===current.chosen,selected=!reviewable&&current&&option===current.chosen;return `<button class="choice ${correct?'correct':''} ${incorrect?'incorrect':''} ${selected?'selected':''}" data-option="${i}" ${current?'disabled':''}><span class="letter">${correct?'✓':incorrect?'×':String.fromCharCode(65+i)}</span><span>${prose(option)}</span></button>`;}).join('')}</div>`}${current&&!self?reviewable?`<div class="feedback ${current.correct?'':'wrong'}" role="status"><strong>${current.correct?'Correct.':'Your answer is incorrect.'}</strong>${answerExplanation(q,current.chosen)}${source(q)}${s.mode==='loop'&&!current.correct?'<p>You’ll see this question again in this training loop.</p>':''}</div>`:'<div class="notice" role="status">Answer saved. Explanations appear when the rehearsal ends.</div>':''}<div class="session-bottom"><span class="hint">${s.mode==='exam'?'No hints or answer reveals during rehearsal.':self?'Be honest with your self-assessment.':'Read the explanation, even when you get it right.'}</span>${current?`<button class="primary" data-next>${s.cursor===s.queue.length-1?'Finish session':'Next question'} →</button>`:''}</div></article>${s.mode==='loop'?'<p class="small muted" style="text-align:center;margin-top:22px">Pause anytime with Save & exit. The loop ends when every queued question is answered correctly.</p>':''}`+footer();
     tickClocks();
   }
   function answer(correct,chosen){
@@ -185,7 +211,9 @@
     if(b.hasAttribute('data-reveal')){state.session.revealed=true;save();sessionView();return;}
     if(b.hasAttribute('data-grade')){answer(b.dataset.grade==='true');return;}
     if(b.hasAttribute('data-option')){const s=state.session;if(!s)return;const q=byId[s.queue[s.cursor]],chosen=s.options[q.id][Number(b.dataset.option)];answer(chosen===q.answer,chosen);return;}
-    if(b.hasAttribute('data-next')){const s=state.session;if(!s)return;s.cursor++;s.revealed=false;s.draft='';if(s.cursor>=s.queue.length){finish();}else{save();sessionView();window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});}return;}
+    if(b.hasAttribute('data-prev')){changeQuestion(-1);return;}
+    if(b.hasAttribute('data-shuffle-remaining')){shuffleSession();return;}
+    if(b.hasAttribute('data-next')){changeQuestion(1);return;}
     if(b.hasAttribute('data-print')){window.print();return;}
     if(b.hasAttribute('data-export')){const blob=new Blob([JSON.stringify({app:'framework-party',version:1,progress:state,guided:window.GuidedStudy.exportProgress()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='framework-party-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Progress exported. Keep this file as your backup.');return;}
     if(b.hasAttribute('data-reset')){if(confirm('Reset all study pages, bookmarks, guided reviews, answers, stars, history, and your saved session in this browser? Export a backup first if you want to keep them.')){state=initial();window.GuidedStudy.reset();save();render();toast('Your study progress has been reset.');}return;}
@@ -196,6 +224,7 @@
     if(el.id==='slide-page'){changeSlide(el.value);return;}
     if(el.dataset.module){const id=Number(el.dataset.module);state.selected=el.checked?[...new Set([...state.selected,id])]:state.selected.filter(x=>x!==id);save();if(page==='session'){sidebar();toast('Module selection applies to your next session.');}else render();return;}
     if(el.id==='practice-module'){state.selected=el.value==='all'?modules.map(m=>m.id):[Number(el.value)];save();render();return;}
+    if(el.id==='run-shuffle'){state.shuffle=el.checked;save();return;}
     if(el.id==='run-count'){state.count=Math.max(1,Math.min(60,Math.floor(Number(el.value))||20));save();return;}
     if(el.id==='bank-status'){bankStatus=el.value;bankPage=1;bank();return;}
     if(el.id==='notes-module'){notesModule=el.value;notes();return;}
@@ -209,7 +238,7 @@
         for(const [id,r]of Object.entries(p.records)){if(byId[id]&&r&&typeof r.lastCorrect==='boolean'&&Number.isInteger(r.attempts)&&r.attempts>0&&Number.isInteger(r.correct)&&r.correct>=0&&r.correct<=r.attempts)valid.records[id]={attempts:r.attempts,correct:r.correct,lastCorrect:r.lastCorrect,lastAt:typeof r.lastAt==='string'?r.lastAt:new Date().toISOString()};}
         valid.stars=[...new Set(p.stars.filter(id=>byId[id]))];valid.history=p.history.filter(h=>h&&modes[h.mode]&&Number.isFinite(h.correct)&&Number.isFinite(h.total)&&h.total>0&&h.correct>=0&&h.correct<=h.total&&!isNaN(Date.parse(h.date))).slice(0,50).map(h=>({mode:h.mode,date:h.date,correct:h.correct,total:h.total,percent:Math.round(h.correct/h.total*100),self:h.mode==='flash'||h.mode==='recall',timedOut:!!h.timedOut}));
         if(!confirm('Replace this browser’s progress with the imported answers, stars, and history? An in-progress session will be cleared.'))return;
-        valid.study=validStudy(p.study);state=valid;if(raw.guided)window.GuidedStudy.importProgress(raw.guided);save();render();toast('Study progress, answers, stars, and session history imported.');
+        valid.study=validStudy(p.study);valid.shuffle=p.shuffle!==false;state=valid;if(raw.guided)window.GuidedStudy.importProgress(raw.guided);save();render();toast('Study progress, answers, stars, and session history imported.');
       }catch(error){toast(error.message||'The progress file could not be read.');}
     }
   });
